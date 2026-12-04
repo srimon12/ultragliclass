@@ -18,6 +18,7 @@ They are **not published** yet.
 | Software + GPUs (torch 2.11.0+cu128, transformers 5.20.2, gliclass 0.1.21, 2× T4) | `env.json` | |
 | Run complete, nothing missing, 1.217 h | `STATUS.json` | Kaggle kernel `srimondanguria/ultragliclass-evalreadme` v1 |
 | Harness reproduces peer card averages (our run 0.5577 / 0.6728 vs published card 0.5577 / 0.6764) | `TABLES.md` (last table) | |
+| Which commit the published weights belong to, and the weights sha256 | `docs/PROVENANCE.md` (release anchor) | |
 
 ## Training stages
 

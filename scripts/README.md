@@ -6,6 +6,7 @@ None of these files were edited when the repo was restructured (see `docs/PROVEN
 | Script | Purpose |
 |---|---|
 | `prepare_data.py` | Build `data/<stage>/{train,val}.jsonl` + `manifest.json` from a `configs/data_*.yaml` recipe (Hub download, conversion, eval-id guard, dedupe). |
+| `demo.py` | Load `Srimon12/ultragliclass-v0.1` from the Hub and print the scores for one text. Needs the two inference packages only, not `pip install -e .`; CPU is enough. The model card's snippet as a file. |
 | `train.py` | Train from a `configs/stage*.yaml` (single GPU, CPU, or `torchrun` DDP); resumable; writes `STATUS.json`. |
 | `eval.py` | Quick/full eval suites (gliclass 14-set, intent, typed decisions), temperature calibration, latency. |
 | `eval_long_jev.py` | Long-Jev@8192 accuracy and paired comparison of two models. |
