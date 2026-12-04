@@ -37,6 +37,11 @@ This release is the final checkpoint of Stage 3. Training ran in three stages. T
 
 > **License notice.** The code and the weights are released under Apache-2.0. Stages 1 and 2 trained on rows of `tasksource/tasksource-jev-typed-decisions` that are licensed CC-BY-SA. Stage 3 removed share-alike rows from its new data, but it starts from the Stage 2 weights and replays Stage 2 data. **These weights are therefore not free of the CC-BY-SA question.** Whether share-alike terms apply to model weights is legally unsettled. If you need weights with no share-alike training data, do not use v0.1. Details are in [Licenses and training data](#licenses-and-training-data).
 
+**Reproduce it:** [training recipe](https://github.com/srimon12/ultragliclass/blob/main/docs/TRAINING_RECIPE.md) ·
+[proof index](https://github.com/srimon12/ultragliclass/blob/main/docs/PROOFS.md) ·
+[evaluation harness](https://github.com/srimon12/ultragliclass/blob/main/scripts/hf_readme_eval.py) ·
+[which commit these weights are](https://github.com/srimon12/ultragliclass/blob/main/docs/PROVENANCE.md#release-anchor-which-commit-the-published-weights-belong-to)
+
 - **Developed by:** Srimon Danguria
 - **Model type:** GLiClass uni-encoder (zero-shot sequence classification)
 - **Base model:** `dmis-lab/UltraBERT-150M` (Apache-2.0)
@@ -80,6 +85,11 @@ UltraBERT is supported natively in Transformers 5.20 and later, so no `trust_rem
 pip install "transformers>=5.20.2" "gliclass==0.1.21"
 ```
 
+The first run downloads **615 MB of fp32 weights** (`model.safetensors`) plus `tokenizer.json` (3.5 MB) and two small
+config files, all from this repo. **No dataset is downloaded for inference, and no GPU is needed** — it runs on CPU,
+just slower. Training is the part that needs a GPU (2× T4, fp16; see [Training](#training)). The same call is in
+[`scripts/demo.py`](https://github.com/srimon12/ultragliclass/blob/main/scripts/demo.py) if you prefer to run a file.
+
 ```python
 import torch
 from gliclass import GLiClassModel, ZeroShotClassificationPipeline
@@ -101,6 +111,17 @@ text = "The invoice total does not match the purchase order and the vendor is no
 labels = ["approve", "reject", "escalate to finance"]
 print(pipe(text, labels, threshold=0.5)[0])
 ```
+
+On CPU (fp32) that prints:
+
+```
+[{'label': 'approve', 'score': 0.6746817231178284}, {'label': 'reject', 'score': 0.7616764903068542}]
+```
+
+`escalate to finance` scored 0.019, below the 0.5 threshold, so the multi-label pipeline drops it: pass
+`threshold=0.0` to see every score, or `classification_type="single-label"` when exactly one label must win. The numbers
+above were printed by [`scripts/demo.py`](https://github.com/srimon12/ultragliclass/blob/main/scripts/demo.py) on CPU;
+an fp16 GPU run can differ in the last digits.
 
 Notes:
 - Always pass `max_length=8192` and `max_classes=256` to the pipeline. The `gliclass` pipeline does not read these from the config, and its defaults (1,024 tokens, 25 labels) are lower than what the model was trained for.
@@ -326,20 +347,27 @@ A later version trained without any share-alike data would remove this caveat. v
 
 The weights and `tokenizer.json` are byte-identical to the Stage 3 training output. Two config values were changed for this release so the defaults match training: `max_num_classes` 50 → 256 in `config.json`, and `max_length` 1,024 → 8,192 and `model_max_length` 32,768 → 8,192 in `tokenizer_config.json` (a machine-local `is_local` key was also dropped). These changes do not affect the scores: the `gliclass` pipeline sizes label slots from the labels you pass and takes `max_length` as an argument. The original training-output hashes are `config.json` `748a02d905618b1dec94511bdcfc0a743e0f4748aedc16ca3f5af608a684785e` and `tokenizer_config.json` `949f9464da03d1e6a54deb9d50ba9016304ee5c3d8fb0d5b89f52e2a82951387`.
 
+Check the published bytes against this table without downloading them:
+
+```bash
+python -c "from huggingface_hub import HfApi; [print(s.rfilename, s.size, s.lfs.sha256 if s.lfs else '-') for s in HfApi().model_info('Srimon12/ultragliclass-v0.1', files_metadata=True).siblings]"
+```
+
 ## Where the numbers come from
 
-Every number on this card is taken from a result file in the [GitHub repo](https://github.com/srimon12/ultragliclass) (paths relative to the repo root; index in `docs/PROOFS.md`):
+Every number on this card is taken from a result file in the [GitHub repo](https://github.com/srimon12/ultragliclass) (paths relative to the repo root; index in [`docs/PROOFS.md`](https://github.com/srimon12/ultragliclass/blob/main/docs/PROOFS.md)):
 
-- **Full evaluation (main tables):** `proofs/hf_readme_eval/` — `TABLES.md`, `STATUS.json` (complete, nothing missing, 1.217 GPU-hours), `summary.json` (per-set scores, paired tests, long Jev), `models.json` (comparison-model commits), `protocol.json`, `env.json`, `longjev/*.json` (per-row long-Jev results, no text). Harness: `scripts/hf_readme_eval.py`. (The footnote in `TABLES.md` says the long-Jev rows are from the test split; the slice manifest `calib/jev_long_test_manifest.json` shows test 177 + validation 254, which is what this card states.)
-- **Stage 3 training-time checks, typed decisions, latency:** `proofs/stage_summaries/s3/stage3_final_quick.json`
-- **Stage 3 vs Stage 2 on long Jev:** `proofs/stage_summaries/s3/stage3_final_longjev_8192.json`, `stage3_baseline_s2_longjev_8192.json`, `stage3_longjev_compare.json`
-- **Stage 3 status and data:** `proofs/stage_summaries/s3/STATUS.json`, `stage3_full_summary_s1.json`, `stage3_smoke_summary_s1.json`, `stage3_data_manifest.json`, `stage3_data_check.json`
-- **Stage 2:** `proofs/stage_summaries/s2/stage2_full_C_final_quick.json`, `stage2_full_data_manifest.json`, `STATUS.json`, `STATUS_session1.json`
-- **Stage 1:** `proofs/stage_summaries/s1/stage1_ultrabert150m_quick.json`, `stage1_data_manifest.json`, `STATUS.json`
-- **Compute:** `proofs/stage_summaries/gpu_hours_log.tsv`
-- **ModernBERT training-time baseline (CPU):** `proofs/stage_summaries/baselines/stage1_fair_modernbert_v3_cpu.json`
-- **Licenses:** `docs/DATASETS.md`, `configs/data_stage3.yaml`
-- **Recipe:** `docs/TRAINING_RECIPE.md`
+- **Full evaluation (main tables):** [`proofs/hf_readme_eval/`](https://github.com/srimon12/ultragliclass/tree/main/proofs/hf_readme_eval) — `TABLES.md`, `STATUS.json` (complete, nothing missing, 1.217 GPU-hours), `summary.json` (per-set scores, paired tests, long Jev), `models.json` (comparison-model commits), `protocol.json`, `env.json`, `longjev/*.json` (per-row long-Jev results, no text). Harness: [`scripts/hf_readme_eval.py`](https://github.com/srimon12/ultragliclass/blob/main/scripts/hf_readme_eval.py). (The footnote in `TABLES.md` says the long-Jev rows are from the test split; the slice manifest [`calib/jev_long_test_manifest.json`](https://github.com/srimon12/ultragliclass/blob/main/calib/jev_long_test_manifest.json) shows test 177 + validation 254, which is what this card states.)
+- **Stage 3 training-time checks, typed decisions, latency:** [`proofs/stage_summaries/s3/stage3_final_quick.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s3/stage3_final_quick.json)
+- **Stage 3 vs Stage 2 on long Jev:** [`stage3_final_longjev_8192.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s3/stage3_final_longjev_8192.json), [`stage3_baseline_s2_longjev_8192.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s3/stage3_baseline_s2_longjev_8192.json), [`stage3_longjev_compare.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s3/stage3_longjev_compare.json)
+- **Stage 3 status and data:** [`STATUS.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s3/STATUS.json), [`stage3_full_summary_s1.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s3/stage3_full_summary_s1.json), [`stage3_smoke_summary_s1.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s3/stage3_smoke_summary_s1.json), [`stage3_data_manifest.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s3/stage3_data_manifest.json), [`stage3_data_check.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s3/stage3_data_check.json)
+- **Stage 2:** [`stage2_full_C_final_quick.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s2/stage2_full_C_final_quick.json), [`stage2_full_data_manifest.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s2/stage2_full_data_manifest.json), [`STATUS.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s2/STATUS.json), [`STATUS_session1.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s2/STATUS_session1.json)
+- **Stage 1:** [`stage1_ultrabert150m_quick.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s1/stage1_ultrabert150m_quick.json), [`stage1_data_manifest.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s1/stage1_data_manifest.json), [`STATUS.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/s1/STATUS.json)
+- **Compute:** [`proofs/stage_summaries/gpu_hours_log.tsv`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/gpu_hours_log.tsv)
+- **ModernBERT training-time baseline (CPU):** [`stage1_fair_modernbert_v3_cpu.json`](https://github.com/srimon12/ultragliclass/blob/main/proofs/stage_summaries/baselines/stage1_fair_modernbert_v3_cpu.json)
+- **Licenses:** [`docs/DATASETS.md`](https://github.com/srimon12/ultragliclass/blob/main/docs/DATASETS.md), [`configs/data_stage3.yaml`](https://github.com/srimon12/ultragliclass/blob/main/configs/data_stage3.yaml)
+- **Recipe:** [`docs/TRAINING_RECIPE.md`](https://github.com/srimon12/ultragliclass/blob/main/docs/TRAINING_RECIPE.md)
+- **Which commit produced these weights:** [`docs/PROVENANCE.md`](https://github.com/srimon12/ultragliclass/blob/main/docs/PROVENANCE.md#release-anchor-which-commit-the-published-weights-belong-to)
 
 ## Citation
 

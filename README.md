@@ -6,6 +6,27 @@
 **8,192-token inputs and up to 256 labels in one forward pass**. You give it a text and a list of label strings
 (plus an optional instruction) and it scores every label at once.
 
+**One number is the reason to use it.** Banking77, all 77 intents scored in one forward pass with no fine-tuning:
+**0.584** accuracy, against **0.318** for `knowledgator/gliclass-modern-base-v3.0` (same ~150M encoder size, same
+harness, same 3,076-row test split; +0.266, McNemar p = 1.2e-169). The long-context headline is 8,192-token decisions
+at **0.664** — read that one with its caveat, the slice is not zero-shot for v0.1. And the bound on the claim: on the
+12 sets that are zero-shot for every model, v0.1 **ties** `gliclass-base-v3.0` (0.663 vs 0.668). This model is for
+many-label and long-input work, not for short single-label text.
+
+**Run it — two packages, no clone:**
+
+```bash
+pip install "transformers>=5.20.2" "gliclass==0.1.21"
+```
+
+Then paste the snippet from the [model card](MODEL_CARD.md#how-to-use), or run `python scripts/demo.py` from a clone.
+The first run downloads 615 MB of fp32 weights plus the tokenizer; no dataset and no GPU are needed.
+
+**Start here:** [model card](MODEL_CARD.md) · [training recipe](docs/TRAINING_RECIPE.md) · [proof index](docs/PROOFS.md) ·
+[evaluation harness](scripts/hf_readme_eval.py).
+**Read first:** the weights are Apache-2.0 but not free of the CC-BY-SA question — Stages 1 and 2 trained on CC-BY-SA
+text. Details in [License and data caveats](#license-and-data-caveats).
+
 Author: **Srimon Danguria**.
 
 **Goal of v0.1:** beat `knowledgator/gliclass-modern-base-v3.0` (same encoder size) with the official GLiClass recipe
@@ -16,6 +37,7 @@ the data-build recipes, the evaluation harness, and the result files every numbe
 
 > **Weights:** [`Srimon12/ultragliclass-v0.1`](https://huggingface.co/Srimon12/ultragliclass-v0.1) on the Hugging Face Hub.
 > The Hub model card is [`MODEL_CARD.md`](MODEL_CARD.md). Read its license notice (CC-BY-SA caveat) before use.
+> The weights sha256 and the exact code commit they belong to: [`docs/PROVENANCE.md`](docs/PROVENANCE.md#release-anchor-which-commit-the-published-weights-belong-to).
 
 ## Results (v0.1, full test splits, same harness and GPU for every model)
 
@@ -38,6 +60,13 @@ training); zero-shot for the peers. Δ vs modern-base +0.230 [+0.167, +0.300], M
 Honest caveats, all detailed in the card: base-v3 is better on sst5, 20 Newsgroups, spam, cap_sotu and snips; CLINC-150
 (0.636) is **below the pre-registered Stage 3 bar of 0.650** and was accepted for v0.1; typed-decision results are partly
 in-domain. Per-set tables, CIs and significance tests: [`MODEL_CARD.md`](MODEL_CARD.md), index in [`docs/PROOFS.md`](docs/PROOFS.md).
+
+Check the headline row without cloning anything:
+
+```bash
+curl -s https://raw.githubusercontent.com/srimon12/ultragliclass/main/proofs/hf_readme_eval/TABLES.md | grep Banking77
+# | Banking77 | 77 | 3,076 | 0.584 | 0.318 | 0.454 |
+```
 
 ## How v0.1 was built (map of this repo)
 
@@ -71,9 +100,22 @@ List with details: [`docs/TRAINING_RECIPE.md` §7](docs/TRAINING_RECIPE.md#7-wha
 
 ## Quick start (inference)
 
+| | |
+|---|---|
+| Downloads on first run | 615 MB `model.safetensors` (fp32) + 3.5 MB `tokenizer.json` + two small configs, from `Srimon12/ultragliclass-v0.1`. **No dataset** is downloaded for inference. |
+| Hardware | Inference runs on **CPU** (slower) or any CUDA GPU; a GPU is optional. Only training needs one: 2× T4, fp16. |
+| Cost to reproduce training | **~31 Kaggle GPU-h** for the S1 → S3 weight lineage (41.69 h logged including pilots, smoke tests and the benchmark). Training data is rebuilt from the Hub, nothing is committed: Stage 2 is 1,731,505 rows and needs ~4.7 GB RAM for the build ([`data/README.md`](data/README.md)). |
+
+The shortest path, with no clone: install the two packages from the top of this README and run the snippet from the
+[model card](MODEL_CARD.md#how-to-use); it prints the three scores. [`scripts/demo.py`](scripts/demo.py) is that same
+call as a file, if you would rather run a script than paste one.
+
+From a clone, the repo's own wrapper:
+
 ```bash
 git clone https://github.com/srimon12/ultragliclass && cd ultragliclass
 uv sync                      # or: pip install -e .   (install a CPU or CUDA torch first if you need a specific build)
+python scripts/demo.py
 ```
 
 ```python
@@ -82,12 +124,21 @@ from ultragliclass import load_pipeline, predict
 pipe = load_pipeline("Srimon12/ultragliclass-v0.1")   # or a local path
 text = "The invoice total does not match the purchase order and the vendor is not on the approved list."
 print(predict(pipe, text, ["approve", "reject", "escalate to finance"]))
+# -> [{'label': 'approve', 'score': 0.6746817231178284}, {'label': 'reject', 'score': 0.7616764903068542}]
 ```
 
-Or from the shell: `ultragliclass-predict --model path/to/final_model --text "..." --labels approve reject "escalate to finance"`.
+Or from the shell (the CLI takes a Hub id as well as a local directory):
+
+```bash
+ultragliclass-predict --model Srimon12/ultragliclass-v0.1 \
+  --text "The invoice total does not match the purchase order." \
+  --labels approve reject "escalate to finance"
+```
 
 `load_pipeline` sets what v0.1 was trained with: `add_prefix_space=False`, `max_length=8192`, up to 256 labels.
-(The Hub release sets `max_num_classes: 256` and tokenizer `max_length` / `model_max_length` 8192; the raw Stage 3 training output still says 50 / 1024.)
+Those three are load-bearing: the `gliclass` pipeline defaults to 1,024 tokens and 25 labels, and the Knowledgator
+models use `add_prefix_space=True`. (The Hub release sets `max_num_classes: 256` and tokenizer `max_length` /
+`model_max_length` 8192; the raw Stage 3 training output still says 50 / 1024.)
 
 ## Reproduce the training (S1 → S3)
 

@@ -1,0 +1,60 @@
+cff-version: 1.2.0
+message: "If you use UltraGliClass v0.1, please cite the model and the GLiClass and UltraBERT papers."
+title: "UltraGliClass v0.1: GLiClass on UltraBERT-150M with long-context decision training"
+type: software
+authors:
+  - family-names: Danguria
+    given-names: Srimon
+version: 0.1.0
+license: Apache-2.0
+repository-code: "https://github.com/srimon12/ultragliclass"
+url: "https://huggingface.co/Srimon12/ultragliclass-v0.1"
+abstract: >-
+  A ~150M-parameter zero-shot classifier: the GLiClass uni-encoder head on the UltraBERT-150M encoder,
+  trained in three stages to score up to 256 labels in one forward pass on inputs up to 8,192 tokens.
+  Weights are Apache-2.0 with a CC-BY-SA training-data caveat; the model card states the caveats,
+  and the repository holds the training recipe, the evaluation harness and the result files behind
+  every published number.
+keywords:
+  - zero-shot-classification
+  - GLiClass
+  - UltraBERT
+  - long-context
+  - decision-model
+preferred-citation:
+  type: generic
+  title: "UltraGliClass v0.1: GLiClass on UltraBERT-150M with long-context decision training"
+  authors:
+    - family-names: Danguria
+      given-names: Srimon
+  year: 2026
+  url: "https://huggingface.co/Srimon12/ultragliclass-v0.1"
+references:
+  - type: article
+    title: "GLiClass: Generalist Lightweight Model for Sequence Classification Tasks"
+    authors:
+      - family-names: Stepanov
+        given-names: Ihor
+      - family-names: Shtopko
+        given-names: Mykhailo
+      - family-names: Vodianytskyi
+        given-names: Dmytro
+      - family-names: Lukashov
+        given-names: Oleksandr
+      - family-names: Yavorskyi
+        given-names: Alexander
+      - family-names: Yaroshenko
+        given-names: Mykyta
+    year: 2025
+    url: "https://arxiv.org/abs/2508.07662"
+  - type: article
+    title: "UltraBERT: Beyond the Limit of BERT Pre-Training"
+    authors:
+      - family-names: Park
+        given-names: Jungwoo
+      - family-names: Lee
+        given-names: Taewhoo
+      - family-names: Kang
+        given-names: Jaewoo
+    year: 2026
+    url: "https://arxiv.org/abs/2610.15028"

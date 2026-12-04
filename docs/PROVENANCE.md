@@ -1,6 +1,41 @@
 # Code provenance
 
-Which code produced which artifact. `**same**` = byte-identical (sha256) to the file in this repo.
+## Release anchor: which commit the published weights belong to
+
+The v0.1 weights are not in git, so the tie between the published bytes and this tree is a hash pair, not a commit id:
+
+| what | value |
+|---|---|
+| `model.safetensors` as published on the Hub | sha256 `8964cf620013b4b1307baf7f9b132ca13051b314f7cb34b0bcae557e803751fa`, 615,323,864 bytes |
+| Hub revision at publish (2 Nov 2026) | `ebb90f52a755be6ecefd0b9c5efe18084f4860ee` |
+| training code that produced it | `scripts/prepare_data.py`, `scripts/train.py`, `src/ugc/*.py` at the hashes in the table below |
+
+Stage 3 trained with those files byte-identical to this tree, and the README eval also ran the versions in this tree.
+The one difference there is `scripts/eval_long_jev.py`, which gained an `--add_prefix_space` flag for the peer models
+afterwards (Stage 3 used v8, kept in `proofs/code_snapshots/s3_v8/`); eval code does not change weights. Stages 1 and 2
+ran earlier code: the table below marks every difference and `proofs/code_snapshots/` holds the old files.
+
+Check the code before tagging:
+
+```bash
+git rev-parse HEAD
+sha256sum scripts/prepare_data.py scripts/train.py scripts/eval.py scripts/eval_long_jev.py scripts/hf_readme_eval.py src/ugc/*.py
+```
+
+Check the published weights:
+
+```bash
+python -c "from huggingface_hub import HfApi; [print(s.rfilename, s.lfs.sha256) for s in HfApi().model_info('Srimon12/ultragliclass-v0.1', files_metadata=True).siblings if s.lfs]"
+```
+
+**The `v0.1.0` tag belongs on a commit whose `scripts/` and `src/ugc/` hash to the table below.** At the time of writing
+that is `cb897fe` (HEAD of `main`, 2 Nov 2026); the hashes are unchanged since `9f2cf89`. The docs-only PR that added
+this section changes none of those files, so its merge commit qualifies as well and is the better tag target, because
+the tag then also carries the recipe, the proofs and this anchor.
+
+## Which code produced which artifact
+
+`**same**` = byte-identical (sha256) to the file in this repo.
 Sources: S1 = Kaggle `ultragliclass-s1` output; S2 = code bundle v7 (uploaded as the Kaggle `ultragliclass-code` dataset for both S2 full sessions, per `gpu_hours_log.tsv`); S3 = Kaggle `ultragliclass-s3full` output (code v8); README eval = code bundle v9.
 
 | repo file | sha256[:12] in repo | S1 (Kaggle ultragliclass-s1 output) | S2 full (code bundle v7) | S3 (Kaggle ultragliclass-s3full output, code v8) | README eval (code bundle v9) |
